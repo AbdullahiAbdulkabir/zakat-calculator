@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zakat calculator</title>
+<meta name="claude:search" content="A step-by-step zakat calculator for salary and personal earnings, made for people who are new to zakat. You enter your income and assets for the year, then your basic expenses, and it shows the net amount, whether it reaches the nisab, and the zakat due at 2.5 percent. Plain words, a running tally beside each question, and a help panel that explains every term. A green and gold wizard; a business calculator is marked as coming soon.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Gabarito:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one small group of questions per card on the left, a running tally on the right.
+   The 40-coin grid (keep 39, give 1) is the one loud element; everything else stays quiet. */
+:root{
+  --paper:#ECF0EA;
+  --surface:#FBFCFA;
+  --field:#FFFFFF;
+  --ink:#13251F;
+  --muted:#55655E;
+  --line:#CFD8D1;
+  --action:#1D5A49;
+  --on-action:#FFFFFF;
+  --ring:rgba(29,90,73,.22);
+  --gold:#B37D12;
+  --gold-ink:#7A5200;
+  --gold-soft:#F4E6BF;
+  --soft:#E1E8E2;
+  --display:"Gabarito","Trebuchet MS",system-ui,sans-serif;
+  --body:"Atkinson Hyperlegible","Segoe UI",system-ui,-apple-system,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --paper:#0E1714;--surface:#16221E;--field:#0F1916;--ink:#E7EEE9;--muted:#9CB0A7;--line:#2B3C35;
+    --action:#62C4A6;--on-action:#08231B;--ring:rgba(98,196,166,.28);
+    --gold:#E3B34C;--gold-ink:#F0CB78;--gold-soft:#3B3014;--soft:#1E2D28;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --paper:#0E1714;--surface:#16221E;--field:#0F1916;--ink:#E7EEE9;--muted:#9CB0A7;--line:#2B3C35;
+  --action:#62C4A6;--on-action:#08231B;--ring:rgba(98,196,166,.28);
+  --gold:#E3B34C;--gold-ink:#F0CB78;--gold-soft:#3B3014;--soft:#1E2D28;
+}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.5}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--action);outline-offset:2px;border-radius:6px}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0;line-height:1.1}
+p{margin:0}
+
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;max-width:1080px;margin:0 auto;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:700;font-size:1.15rem}
+.mark{width:26px;height:26px;border-radius:50%;background:var(--gold);box-shadow:inset 0 0 0 3px var(--gold-soft),inset 0 0 0 4.5px var(--gold)}
+.tools{display:flex;gap:10px;align-items:center;flex-wrap:nowrap}
+.tools .ghost{white-space:nowrap}
+.ghost{background:transparent;border:1.5px solid var(--line);border-radius:999px;padding:8px 16px;font-weight:700}
+.ghost:hover{border-color:var(--action)}
+select.ghost{padding:8px 12px;background:var(--surface)}
+
+.shell{max-width:1080px;margin:0 auto;padding:4px 20px 48px;display:grid;gap:18px}
+
+.steps ol{list-style:none;margin:0;padding:0;display:flex;gap:6px;flex-wrap:nowrap}
+.steps li{flex:1 1 0;min-width:0}
+.steps button{width:100%;display:grid;gap:6px;background:none;border:0;padding:6px 0 2px;text-align:left;color:var(--muted)}
+.steps .bar{height:5px;border-radius:3px;background:var(--line)}
+.steps .lbl{font-size:.8rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.steps li.done .bar{background:var(--action);opacity:.55}
+.steps li.now .bar{background:var(--action)}
+.steps li.now button{color:var(--ink)}
+.steps button:hover .lbl{color:var(--ink)}
+.where{display:none;font-weight:700;color:var(--muted);font-size:.92rem;margin-top:6px}
+
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:22px;align-items:start}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:30px 30px 24px;display:grid;gap:22px}
+.step{display:grid;gap:20px}
+.step h1{font-size:clamp(2rem,5vw,2.9rem);font-weight:900;letter-spacing:-.01em}
+.step h2{font-size:clamp(1.5rem,4vw,1.95rem);font-weight:700}
+.step h2:focus,.step h1:focus{outline:none}
+.tag{font-weight:700;font-size:.85rem;letter-spacing:.04em;text-transform:uppercase;color:var(--gold-ink)}
+.lead{font-size:1.08rem;max-width:60ch}
+.sub{color:var(--muted);max-width:62ch}
+
+.forty{display:grid;gap:10px;justify-items:start}
+.coins{display:grid;grid-template-columns:repeat(10,1fr);gap:7px;width:min(100%,380px)}
+.coins i{aspect-ratio:1;border-radius:50%;border:2px solid var(--line);background:var(--soft)}
+.coins i.give{background:var(--gold);border-color:var(--gold);box-shadow:inset 0 0 0 3px var(--gold-soft),inset 0 0 0 4.5px var(--gold)}
+.forty figcaption,.cap{font-family:var(--display);font-weight:700;font-size:1.1rem}
+.cap b{color:var(--gold-ink)}
+figure{margin:0}
+
+.kinds{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.kind{text-align:left;border:2px solid var(--action);border-radius:16px;padding:16px 18px;display:grid;gap:4px;background:var(--field);box-shadow:0 0 0 3px var(--ring)}
+.kind strong{font-family:var(--display);font-size:1.2rem}
+.kind span{color:var(--muted);font-size:.95rem}
+.kind.soon{border:2px dashed var(--line);box-shadow:none;background:transparent}
+.kind.soon strong{color:var(--muted)}
+.badge{justify-self:start;font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:3px 10px;background:var(--soft);color:var(--muted)}
+.kind .go{color:var(--action);font-weight:700}
+
+.fields{display:grid;gap:20px}
+.field{display:grid;gap:6px}
+.field>label,.q{font-weight:700;font-size:1.05rem}
+.hint{color:var(--muted);font-size:.93rem;max-width:60ch}
+.amt{display:flex;gap:10px;flex-wrap:wrap;align-items:stretch}
+.inp{display:flex;align-items:center;gap:8px;border:1.5px solid var(--line);border-radius:12px;background:var(--field);padding:0 14px;flex:1 1 220px;max-width:400px;min-width:0}
+.inp:focus-within{border-color:var(--action);box-shadow:0 0 0 3px var(--ring)}
+.inp .sym,.inp .unit{color:var(--muted);font-weight:700;white-space:nowrap}
+.inp input{flex:1;min-width:0;width:100%;border:0;background:transparent;font-size:1.3rem;padding:13px 0;outline:none;font-variant-numeric:tabular-nums}
+.inp input::placeholder{color:var(--muted);opacity:.55;font-size:1rem}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:12px;overflow:hidden;background:var(--field)}
+.seg label{position:relative;display:flex}
+.seg input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.seg span{display:flex;align-items:center;padding:0 13px;font-weight:700;font-size:.92rem;color:var(--muted);min-height:48px}
+.seg input:checked+span{background:var(--action);color:var(--on-action)}
+.seg input:focus-visible+span{outline:3px solid var(--action);outline-offset:-3px}
+.year,.worth{font-weight:700;color:var(--gold-ink);font-size:.95rem}
+select.plain{border:1.5px solid var(--line);border-radius:12px;background:var(--field);padding:13px 12px;font-size:1.02rem;max-width:100%}
+
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips label{position:relative}
+.chips input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.chips span{display:block;border:1.5px solid var(--line);border-radius:999px;padding:9px 16px;font-weight:700;background:var(--field)}
+.chips input:checked+span{background:var(--action);border-color:var(--action);color:var(--on-action)}
+.chips input:focus-visible+span{outline:3px solid var(--action);outline-offset:2px}
+.metal span{display:grid;gap:2px;border-radius:14px;padding:12px 18px;min-width:150px}
+.metal b{font-family:var(--display);font-size:1.15rem}
+.metal small{font-weight:400;font-size:.9rem;font-variant-numeric:tabular-nums}
+
+.guide{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;background:var(--soft);border-radius:14px;padding:16px 18px}
+.guide h3{font-family:var(--body);font-size:.95rem;font-weight:700;margin-bottom:6px}
+.guide ul{margin:0;padding:0;list-style:none;display:grid;gap:5px;font-size:.95rem}
+.guide li{padding-left:24px;position:relative}
+.guide li::before{position:absolute;left:0;top:0;font-weight:700}
+.guide .yes li::before{content:"✓";color:var(--action)}
+.guide .no li::before{content:"✕";color:var(--muted)}
+.note{border-left:4px solid var(--gold);background:var(--gold-soft);border-radius:0 12px 12px 0;padding:12px 16px;font-size:.97rem;max-width:66ch}
+.term{background:none;border:0;padding:0;font-weight:700;text-decoration:underline dotted;text-underline-offset:3px;color:inherit}
+.term:hover{color:var(--action)}
+details{border:1px solid var(--line);border-radius:12px;padding:12px 16px}
+details summary{font-weight:700;cursor:pointer}
+details>div{display:grid;gap:12px;margin-top:12px}
+a{color:var(--action);font-weight:700}
+
+.nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:18px}
+.nav .right{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-left:auto}
+.btn{background:var(--action);color:var(--on-action);border:0;border-radius:12px;padding:14px 26px;font-weight:700;font-size:1.08rem}
+.btn:hover{filter:brightness(1.08)}
+.btn.small{padding:10px 16px;font-size:.95rem}
+.back{background:none;border:0;padding:12px 6px;font-weight:700;color:var(--muted)}
+.back:hover{color:var(--ink)}
+.link{background:none;border:0;padding:0;font-weight:700;color:var(--action);text-decoration:underline;text-underline-offset:3px}
+.mini{display:none;font-size:.95rem;color:var(--muted)}
+.mini b{color:var(--ink);font-variant-numeric:tabular-nums}
+.banner{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--gold-soft);border-radius:12px;padding:10px 16px;font-size:.95rem}
+
+.tally{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:22px;display:grid;gap:14px;position:sticky;top:16px}
+.tally h2{font-size:1.15rem;font-weight:700}
+.rows{display:grid;gap:8px;margin:0}
+.rows div{display:flex;justify-content:space-between;gap:12px}
+.rows dt{color:var(--muted)}
+.rows dd{margin:0;font-variant-numeric:tabular-nums;font-weight:700;text-align:right;overflow-wrap:anywhere}
+.rows .sum{border-top:1px solid var(--line);padding-top:8px}
+.rows .sum dt{color:var(--ink);font-weight:700}
+.meter{position:relative;height:14px;border-radius:7px;background:var(--soft);margin-top:4px}
+.meter .fill{position:absolute;inset:0 auto 0 0;border-radius:7px;background:var(--action);width:0;transition:width .35s ease}
+.meter .mk{position:absolute;top:-5px;bottom:-5px;width:3px;border-radius:2px;background:var(--gold);left:0;transition:left .35s ease}
+.mlabel{font-size:.9rem;color:var(--muted)}
+.mlabel b{color:var(--ink);font-variant-numeric:tabular-nums}
+.pill{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:5px 12px;font-size:.88rem;font-weight:700;background:var(--soft);color:var(--muted);justify-self:start}
+.pill::before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor}
+.pill.due{background:var(--gold-soft);color:var(--gold-ink)}
+.zk{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:2px}
+.zk span{color:var(--muted);font-size:.92rem}
+.zk strong{font-family:var(--display);font-weight:900;font-size:1.9rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;line-height:1.1}
+
+.verdict{display:grid;gap:10px}
+.big{font-family:var(--display);font-weight:900;font-size:clamp(2.6rem,10vw,4.8rem);line-height:1;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;display:flex;align-items:flex-start;gap:.12em;flex-wrap:wrap}
+.big .cur{font-family:var(--body);font-weight:700;font-size:.45em;color:var(--gold-ink);padding-top:.22em}
+.resgrid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:22px;align-items:start}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:9px 0;border-bottom:1px solid var(--line);font-weight:400;vertical-align:baseline}
+td.n{text-align:right;font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap;padding-left:10px}
+td.c{text-align:right;width:1%;padding-left:12px}
+tr.tot th,tr.tot td{font-weight:700;border-bottom:2px solid var(--ink)}
+tr.zak th,tr.zak td{font-weight:700;color:var(--gold-ink);border-bottom:0}
+.tablewrap{overflow-x:auto}
+.acts{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+pre{white-space:pre-wrap;background:var(--soft);border-radius:12px;padding:14px;font-family:var(--body);font-size:.95rem;margin:0}
+
+dialog{border:1px solid var(--line);border-radius:20px;background:var(--surface);color:var(--ink);padding:0;width:min(640px,calc(100vw - 32px));max-height:min(86vh,760px)}
+dialog::backdrop{background:rgba(8,20,16,.55)}
+.dhead{position:sticky;top:0;background:var(--surface);display:flex;justify-content:space-between;align-items:center;gap:12px;padding:18px 22px;border-bottom:1px solid var(--line)}
+.dhead h2{font-size:1.4rem}
+.dbody{padding:8px 22px 24px;display:grid;gap:4px}
+.dbody section{padding:14px 0;border-bottom:1px solid var(--line);display:grid;gap:6px;scroll-margin-top:80px}
+.dbody section:last-child{border-bottom:0}
+.dbody h3{font-size:1.12rem}
+.dbody section.hit h3{color:var(--gold-ink)}
+.dbody ul,.dbody ol{margin:0;padding-left:22px;display:grid;gap:3px}
+
+@media (max-width:880px){
+  .grid{grid-template-columns:minmax(0,1fr)}
+  .tally{position:static}
+  .mini{display:block}
+  .steps .lbl{display:none}
+  .where{display:block}
+  .card{padding:22px 18px 18px}
+  .resgrid{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:420px){
+  .btn{padding:14px 20px}
+  .top{padding:12px 16px}
+  .shell{padding:4px 16px 40px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important}}
+@keyframes drop{from{transform:translateY(-14px) scale(.6);opacity:0}to{transform:none;opacity:1}}
+.coins.play i.give{animation:drop .5s cubic-bezier(.3,1.4,.5,1) .15s both}
+</style>
+</head>
+<body>
+
+<claude-header class="top">
+  <div class="brand"><span class="mark" aria-hidden="true"></span>Zakat calculator</div>
+  <div class="tools">
+    <label for="curSel" style="position:absolute;left:-9999px">Money you use</label>
+    <select id="curSel" class="ghost">
+      <option value="NGN">₦ Naira</option>
+      <option value="USD">$ US dollar</option>
+      <option value="GBP">£ Pound</option>
+      <option value="EUR">€ Euro</option>
+      <option value="CAD">$ Canadian dollar</option>
+      <option value="SAR">Saudi riyal</option>
+      <option value="OTH">Other money</option>
+    </select>
+    <button type="button" class="ghost" id="helpBtn">Words explained</button>
+  </div>
+</claude-header>
+
+<main class="shell">
+  <nav class="steps" aria-label="Steps">
+    <ol id="stepper"></ol>
+    <p class="where" id="where"></p>
+  </nav>
+
+  <div class="grid">
+    <form class="card" id="wizard" novalidate autocomplete="off">
+
+      <div class="banner" id="exBanner" hidden>
+        <span>These are example numbers, so you can see how it works.</span>
+        <button type="button" class="link" id="clearBtn">Clear and use my own</button>
+      </div>
+
+      <section class="step" data-step="start">
+        <h1 tabindex="-1">How much zakat do I owe?</h1>
+        <p class="lead">Zakat is a yearly gift to people in need. You add up what came in this year, take away your basic needs, and if what is left is big enough you give <strong>1 part out of every 40</strong>. This page does the sums for you.</p>
+        <figure class="forty">
+          <div class="coins" id="coinsStart" aria-hidden="true"></div>
+          <figcaption>Keep 39. Give 1. That is 2.5%.</figcaption>
+        </figure>
+        <div class="field">
+          <span class="q">What are you working out zakat on?</span>
+          <div class="kinds">
+            <button type="button" class="kind" id="kindSalary">
+              <strong>Salary / personal earnings</strong>
+              <span>For workers, professionals and anyone with personal income and savings.</span>
+              <span class="go">Start here</span>
+            </button>
+            <div class="kind soon" aria-disabled="true">
+              <strong>Business</strong>
+              <span>For traders, shops and companies.</span>
+              <span class="badge">Coming soon</span>
+            </div>
+          </div>
+        </div>
+        <div class="guide">
+          <div class="yes"><h3>What you will need</h3><ul><li>Your pay for the year, or for one month</li><li>What you have saved</li><li>A rough idea of what food, rent, clothes and school fees cost you</li></ul></div>
+          <div class="no"><h3>These never count</h3><ul><li>The home you live in</li><li>Your car, phone and furniture</li><li>Clothes and things you use every day</li></ul></div>
+        </div>
+        <p class="sub">If you have none of something, leave it empty and press Next. A good guess is fine. Nothing you type leaves this page.</p>
+      </section>
+
+      <div id="sections"></div>
+
+      <section class="step" data-step="nisab" hidden>
+        <p class="tag">Last check</p>
+        <h2 tabindex="-1">The minimum</h2>
+        <p class="lead">Zakat is only due when your net amount reaches a minimum called the <button type="button" class="term" data-term="t-nisab">nisab</button>. It can be measured in gold or in silver.</p>
+        <div class="fields">
+          <div class="field">
+            <span class="q" id="ntQ">Measure the minimum with</span>
+            <div class="chips metal" role="radiogroup" aria-labelledby="ntQ">
+              <label><input type="radio" name="nisabType" id="nt-gold" value="gold" checked><span><b>Gold</b><small id="ntGoldAmt">85 grams</small></span></label>
+              <label><input type="radio" name="nisabType" id="nt-silver" value="silver"><span><b>Silver</b><small id="ntSilverAmt">595 grams</small></span></label>
+            </div>
+            <p class="hint">Both come from the Sunnah. Gold gives a higher minimum. Silver gives a much lower one, so more people pay. If you are not sure, use the one your scholar or zakat foundation uses.</p>
+          </div>
+          <div class="field" id="goldPriceField">
+            <label for="f-goldprice">Price of 1 gram of pure gold today</label>
+            <div class="amt"><div class="inp"><span class="sym" data-sym></span><input id="f-goldprice" data-k="goldprice" class="num" type="text" inputmode="decimal" placeholder="0"><span class="unit">per gram</span></div></div>
+            <p class="hint" id="priceHint"></p>
+          </div>
+          <div class="field" id="silverPriceField" hidden>
+            <label for="f-silverprice">Price of 1 gram of silver today</label>
+            <div class="amt"><div class="inp"><span class="sym" data-sym></span><input id="f-silverprice" data-k="silverprice" class="num" type="text" inputmode="decimal" placeholder="0"><span class="unit">per gram</span></div></div>
+            <p class="hint" id="silverHint"></p>
+          </div>
+          <p class="cap" id="nisabLine"></p>
+          <div class="field">
+            <label for="f-nisab">Or type the nisab amount your zakat foundation announced</label>
+            <div class="amt"><div class="inp"><span class="sym" data-sym></span><input id="f-nisab" data-k="nisab" class="num" type="text" inputmode="decimal" placeholder="Leave empty if you do not know it"></div></div>
+            <p class="hint">If you type an amount here, it is used in place of the gold or silver figure above.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="step" data-step="result" hidden>
+        <div class="verdict">
+          <span class="pill" id="r-pill"></span>
+          <h2 tabindex="-1" id="r-title"></h2>
+          <div class="big"><span class="cur" id="r-sym"></span><span id="r-num"></span></div>
+          <p class="lead" id="r-text"></p>
+        </div>
+        <p class="note" id="r-note"></p>
+        <div class="resgrid">
+          <div class="tablewrap">
+            <table>
+              <caption class="hint" style="text-align:left;padding-bottom:6px">How we got this (amounts for one year)</caption>
+              <tbody id="r-rows"></tbody>
+            </table>
+          </div>
+          <figure class="forty">
+            <div class="coins" id="coinsResult" aria-hidden="true"></div>
+            <figcaption class="cap" id="r-cap"></figcaption>
+          </figure>
+        </div>
+        <div class="acts">
+          <button type="button" class="btn" id="copyBtn">Copy my summary</button>
+          <button type="button" class="link" data-term="t-who">Who can I give it to?</button>
+          <button type="button" class="link" id="againBtn">Start again</button>
+        </div>
+        <pre id="copyOut" hidden></pre>
+        <p class="sub">This is a guide. For anything unusual, ask a scholar or your zakat foundation before you pay.</p>
+      </section>
+
+      <div class="nav">
+        <button type="button" class="back" id="backBtn">Back</button>
+        <p class="mini" id="mini"></p>
+        <div class="right">
+          <button type="button" class="link" id="exBtn">Try example numbers</button>
+          <button type="submit" class="btn" id="nextBtn">Start</button>
+        </div>
+      </div>
+    </form>
+
+    <aside class="tally" aria-label="Your tally so far">
+      <h2>Your tally for the year</h2>
+      <dl class="rows">
+        <div><dt>Income and assets</dt><dd id="t-in"></dd></div>
+        <div><dt>Basic expenses</dt><dd id="t-out"></dd></div>
+        <div class="sum"><dt>Net amount</dt><dd id="t-net"></dd></div>
+      </dl>
+      <div class="meter" aria-hidden="true"><div class="fill" id="m-fill"></div><div class="mk" id="m-mk"></div></div>
+      <p class="mlabel">Minimum (<button type="button" class="term" data-term="t-nisab">nisab</button><span id="t-metal"></span>): <b id="t-nisab"></b></p>
+      <span class="pill" id="t-pill"></span>
+      <div class="zk"><span>Zakat, 1 part in 40</span><strong id="t-zakat"></strong></div>
+    </aside>
+  </div>
+</main>
+
+<dialog id="help" aria-labelledby="helpTitle">
+  <div class="dhead"><h2 id="helpTitle">Words explained</h2><button type="button" class="ghost" id="helpClose">Close</button></div>
+  <div class="dbody">
+    <section id="t-zakat"><h3>Zakat</h3><p>A duty on every Muslim who has enough wealth. Once a year you give 2.5% (1 part in 40) to people who are allowed to receive it. It is one of the five pillars of Islam.</p></section>
+    <section id="t-how"><h3>How this calculator works</h3><ol><li>Add up your income and assets for the year.</li><li>Take away your basic expenses for the year.</li><li>What is left is the net amount.</li><li>If the net amount reaches the nisab, zakat is 2.5% of it.</li></ol></section>
+    <section id="t-nisab"><h3>Nisab (the minimum)</h3><p>The smallest amount on which zakat is due. It equals the price of 85 grams of gold, or 595 grams of silver. Because gold prices move, the nisab in your money changes too. Zakat foundations announce the current figure. Below the nisab you owe nothing. At or above it you pay 2.5% on the whole net amount.</p></section>
+    <section id="t-year"><h3>Zakat year</h3><p>Zakat is worked out once every Islamic (lunar) year, about 354 days. Pick one date, such as a day in Ramadan, and use the 12 months that end on that date every time.</p></section>
+    <section id="t-gross"><h3>Gross salary</h3><p>Your full pay before tax, pension or anything else is taken out, with allowances and bonuses added. What is taken out goes under government deductions later, so it is not counted against you.</p></section>
+    <section id="t-exp"><h3>Basic expenses</h3><p>What it costs to meet your needs and the needs of those you care for: food, housing, clothing, school fees, upkeep of your wife or wives, support for your parents, and tax. Luxuries and savings are left out.</p></section>
+    <section id="t-net"><h3>Net amount</h3><p>Income and assets, minus basic expenses. This is the figure zakat is worked out on.</p></section>
+    <section id="t-not"><h3>What does not count</h3><ul><li>The home you live in</li><li>Your car, phone, furniture and clothes</li><li>Tools you work with</li></ul></section>
+    <section id="t-who"><h3>Who can receive zakat</h3><p>The Qur'an (9:60) names eight groups:</p><ol><li>The poor</li><li>The needy</li><li>Those who collect and share out zakat</li><li>Those whose hearts are being won to Islam</li><li>Freeing people from bondage</li><li>People weighed down by debt</li><li>The cause of Allah</li><li>Travellers who are stranded</li></ol><p>You cannot give zakat to your parents, your children or your wife, because you already have a duty to care for them. A trusted zakat foundation can share it out for you.</p></section>
+    <section id="t-sadaqah"><h3>Sadaqah</h3><p>Voluntary charity. Any amount, at any time, to anyone in need. It is separate from zakat.</p></section>
+  </div>
+</dialog>
+
+<script>
+"use strict";
+const CUR={
+  NGN:{sym:"₦",dec:0,gold:185000,silver:2400},
+  USD:{sym:"$",dec:2,gold:132,silver:1.7},
+  GBP:{sym:"£",dec:2,gold:99,silver:1.28},
+  EUR:{sym:"€",dec:2,gold:113,silver:1.46},
+  CAD:{sym:"CA$",dec:2,gold:182,silver:2.35},
+  SAR:{sym:"SAR ",dec:2,gold:495,silver:6.4},
+  OTH:{sym:"",dec:2,gold:0,silver:0}
+};
+const PRICE_DATE="mid-December 2026";
+
+/* The salary / personal earnings form: 13 income lines, 8 basic expense lines. per = default period. */
+const SECTIONS=[
+ {id:"salary",label:"Salary",side:"in",tag:"Income, part 1 of 4",title:"What do you earn, and what have you saved?",fields:[
+   {k:"salary",label:"Gross salary",per:"m",term:"t-gross",hint:"Your full pay before tax or anything else is taken out. Add allowances and bonuses."},
+   {k:"savings",label:"Total savings",hint:"Money you have put away: bank accounts, cash at home, cooperative or ajo contributions. Do not count this year's salary a second time."}]},
+ {id:"earn",label:"Other income",side:"in",tag:"Income, part 2 of 4",title:"Did money come in from anywhere else?",fields:[
+   {k:"liquid",label:"Stock, contracts, professional fees and trading goods",hint:"Shares, pay from contracts or side jobs, goods you buy and sell, and anything else you can quickly turn into cash."},
+   {k:"rent",label:"Rent",per:"y",hint:"Rent your tenants pay you."},
+   {k:"profit",label:"Company net profit",hint:"Your share of this year's profit from a company you own or part own, after its costs."}]},
+ {id:"funds",label:"Property",side:"in",tag:"Income, part 3 of 4",title:"Do you have property for business, or long-term funds?",
+  guide:{no:["The home you live in","A plot or house you are keeping for your own family to live in"]},fields:[
+   {k:"property",label:"Property for commercial purpose",hint:"Land or buildings you are putting up or holding in order to sell or rent out, at today's value. This includes property still under construction."},
+   {k:"endow",label:"Endowment",hint:"An endowment or investment plan in your name, at what it would pay you today."},
+   {k:"insure",label:"Life insurance policy",hint:"What the policy would pay you if you cashed it in today."},
+   {k:"pension",label:"Pension",hint:"Pension money you received this year or can take out now."},
+   {k:"inherit",label:"Inheritance",hint:"Money or valuables you inherited and have now received."}]},
+ {id:"other",label:"Other assets",side:"in",tag:"Income, part 4 of 4",title:"Is anything owed to you? Any jewellery?",fields:[
+   {k:"debtors",label:"Debtors",hint:"Money people owe you that you expect to get back. Leave out money you doubt you will ever see."},
+   {k:"jewel",label:"Jewellery",gold:true,hint:"Gold and silver jewellery, at what it would sell for today."},
+   {k:"others",label:"Others",hint:"Any other money or valuables not listed so far."}]},
+ {id:"living",label:"Living costs",side:"out",tag:"Basic expenses, part 1 of 2",title:"What do your basic needs cost?",sub:"These are taken away from your income before zakat is worked out. A fair estimate is fine.",fields:[
+   {k:"feed",label:"Feeding",per:"m",hint:"Food and drink for you and your household."},
+   {k:"accom",label:"Accommodation",per:"y",hint:"Rent you pay for the home you live in."},
+   {k:"cloth",label:"Clothing",per:"y",hint:"Clothes and shoes for you and your household."},
+   {k:"school",label:"School fees",per:"y",hint:"Fees, books and uniforms for all your children, and your own studies."}]},
+ {id:"family",label:"Family",side:"out",tag:"Basic expenses, part 2 of 2",title:"Family support and deductions",
+  guide:{no:["Luxuries, holidays and parties","Money you put into savings (it is already under Total savings)"]},fields:[
+   {k:"wife",label:"Wife or wives allowance",per:"m",hint:"Upkeep you give your wife or wives."},
+   {k:"parents",label:"Grants to parents",per:"m",hint:"Money you give to support your parents."},
+   {k:"govt",label:"Government deductions",per:"m",hint:"Tax, pension and other amounts the government takes from your pay."},
+   {k:"otherexp",label:"Other expenses",per:"y",hint:"Other real needs: transport to work, medical bills, electricity and water, debts you must repay."}]}
+];
+const FIELDS=SECTIONS.flatMap(s=>s.fields.map(f=>Object.assign({sec:s.id,side:s.side},f)));
+const STEPS=[["start","Start"],...SECTIONS.map(s=>[s.id,s.label]),["nisab","Minimum"],["result","Result"]];
+const EXTRA=["goldprice","silverprice","nisab","goldg","karat"];
+const state={step:0,cur:"NGN",nisabType:"gold",example:false,v:{},p:{}};
+
+const $=id=>document.getElementById(id);
+const el=(tag,attrs,...kids)=>{const e=document.createElement(tag);for(const k in attrs||{}){if(k==="class")e.className=attrs[k];else if(k==="text")e.textContent=attrs[k];else e.setAttribute(k,attrs[k])}e.append(...kids);return e};
+const num=s=>{const n=parseFloat(String(s==null?"":s).replace(/,/g,""));return isFinite(n)&&n>0?n:0};
+const group=(n,d)=>n.toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
+const money=n=>CUR[state.cur].sym+group(n,CUR[state.cur].dec);
+const plain=n=>{const s=String(Math.round(n*100)/100);const [a,b]=s.split(".");return a.replace(/\B(?=(\d{3})+(?!\d))/g,",")+(b?"."+b:"")};
+const period=(s,f)=>f.per?(s.p[f.k]||f.per):"y";
+const yearly=(s,f)=>num(s.v[f.k])*(period(s,f)==="m"?12:1);
+
+/* The whole calculation. Pure: state in, figures out.
+   Net = income and assets for the year - basic expenses for the year. Zakat = 2.5% of net when net reaches the nisab. */
+function compute(s){
+  const sec={};let income=0,expenses=0;
+  for(const f of FIELDS){const y=yearly(s,f);sec[f.sec]=(sec[f.sec]||0)+y;if(f.side==="in")income+=y;else expenses+=y}
+  const net=Math.max(0,income-expenses);
+  const gp=num(s.v.goldprice),sp=num(s.v.silverprice),custom=num(s.v.nisab);
+  const nisab=custom>0?custom:(s.nisabType==="silver"?595*sp:85*gp);
+  const status=income<=0?"empty":nisab<=0?"unknown":net>=nisab?"due":"below";
+  return {sec,income,expenses,net,nisab,custom:custom>0,status,zakat:net*0.025};
+}
+
+function coins(box){box.textContent="";for(let i=0;i<40;i++)box.appendChild(el("i",i===39?{class:"give"}:{}))}
+
+function fmtInput(inp){
+  const raw=inp.value,pos=inp.selectionStart==null?raw.length:inp.selectionStart;
+  const before=raw.slice(0,pos).replace(/[^0-9.]/g,"").length;
+  let c=raw.replace(/[^0-9.]/g,"");
+  const i=c.indexOf(".");
+  if(i>=0)c=c.slice(0,i+1)+c.slice(i+1).replace(/\./g,"").slice(0,2);
+  let a=i>=0?c.slice(0,i):c;const b=i>=0?c.slice(i+1):null;
+  a=a.replace(/\B(?=(\d{3})+(?!\d))/g,",");
+  const out=b===null?a:(a||"0")+"."+b;
+  if(out===raw)return;
+  inp.value=out;
+  let n=0,p=0;while(p<out.length&&n<before){if(/[0-9.]/.test(out[p]))n++;p++}
+  try{inp.setSelectionRange(p,p)}catch(e){}
+}
+
+function buildSections(){
+  const host=$("sections");
+  for(const s of SECTIONS){
+    const sec=el("section",{class:"step","data-step":s.id,hidden:""});
+    sec.append(el("p",{class:"tag",text:s.tag}),el("h2",{tabindex:"-1",text:s.title}));
+    if(s.sub)sec.append(el("p",{class:"sub",text:s.sub}));
+    const fields=el("div",{class:"fields"});
+    for(const f of s.fields){
+      const lab=el("label",{for:"f-"+f.k,text:f.label});
+      const amt=el("div",{class:"amt"},el("div",{class:"inp"},el("span",{class:"sym","data-sym":""}),el("input",{id:"f-"+f.k,"data-k":f.k,class:"num",type:"text",inputmode:"decimal",placeholder:"0"})));
+      if(f.per){
+        const seg=el("div",{class:"seg",role:"radiogroup","aria-label":f.label+": amount is for"});
+        for(const [v,t] of [["m","a month"],["y","a year"]])seg.append(el("label",{},el("input",{type:"radio",name:"p-"+f.k,id:"p-"+f.k+"-"+v,value:v}),el("span",{text:t})));
+        amt.append(seg);
+      }
+      const box=el("div",{class:"field"},lab,amt,el("p",{class:"year",id:"y-"+f.k,hidden:""}));
+      const hint=el("p",{class:"hint",text:f.hint});
+      if(f.term){hint.append(" ",el("button",{type:"button",class:"term","data-term":f.term,text:"More"}))}
+      box.append(hint);
+      if(f.gold){
+        const d=el("details",{},el("summary",{text:"Do not know the value? Work it out from the weight"}),
+          el("div",{},
+            el("div",{class:"amt"},
+              el("div",{class:"inp"},el("input",{id:"f-goldg","data-k":"goldg",class:"num",type:"text",inputmode:"decimal",placeholder:"0","aria-label":"Weight of gold in grams"}),el("span",{class:"unit",text:"grams of gold"})),
+              el("select",{id:"f-karat","data-k":"karat",class:"plain","aria-label":"How pure the gold is"},
+                ...[["24","24 karat (pure)"],["22","22 karat"],["21","21 karat"],["18","18 karat"],["14","14 karat"]].map(([v,t])=>el("option",{value:v,text:t})))),
+            el("p",{class:"worth",id:"goldWorth",text:"Type the weight to see the value."}),
+            el("div",{},el("button",{type:"button",class:"btn small",id:"useGold",text:"Use this value"})),
+            el("p",{class:"hint",text:"A jeweller can weigh it for you. The karat is usually stamped on the piece: 750 means 18 karat, 916 means 22 karat."})));
+        box.append(d);
+        box.append(el("p",{class:"note"},el("strong",{text:"Jewellery you wear. "}),"Scholars differ. Many say jewellery in normal everyday use is free of zakat, others say all gold counts. If you are unsure, include it or ask a scholar you trust."));
+      }
+      fields.append(box);
+    }
+    sec.append(fields);
+    if(s.guide){const g=el("div",{class:"guide"});
+      if(s.guide.no)g.append(el("div",{class:"no"},el("h3",{text:"Leave this out"}),el("ul",{},...s.guide.no.map(t=>el("li",{text:t})))));
+      sec.append(g)}
+    host.append(sec);
+  }
+  // result table
+  const rows=$("r-rows");
+  for(const s of SECTIONS){
+    if(s.id==="living")rows.append(el("tr",{class:"tot"},el("th",{scope:"row",text:"Total income and assets"}),el("td",{class:"n",id:"b-in"}),el("td",{class:"c"})));
+    rows.append(el("tr",{},el("th",{scope:"row",text:(s.side==="out"?"Less: ":"")+({salary:"Salary and savings",earn:"Other income",funds:"Property and funds",other:"Debtors, jewellery, others",living:"Living costs",family:"Family and deductions"})[s.id]}),el("td",{class:"n",id:"b-"+s.id}),el("td",{class:"c"},el("button",{type:"button",class:"link","data-goto":s.id,text:"Change"}))));
+  }
+  rows.append(el("tr",{class:"tot"},el("th",{scope:"row",text:"Net amount"}),el("td",{class:"n",id:"b-net"}),el("td",{class:"c"})));
+  rows.append(el("tr",{},el("th",{scope:"row",id:"b-nisabLbl"}),el("td",{class:"n",id:"b-nisab"}),el("td",{class:"c"},el("button",{type:"button",class:"link","data-goto":"nisab",text:"Change"}))));
+  rows.append(el("tr",{class:"zak"},el("th",{scope:"row",text:"Zakat = 2.5% of net amount"}),el("td",{class:"n",id:"b-zakat"}),el("td",{class:"c"})));
+}
+
+function setDefaults(){
+  const c=CUR[state.cur];
+  state.v.goldprice=c.gold?plain(c.gold):"";
+  state.v.silverprice=c.silver?plain(c.silver):"";
+  state.v.nisab="";
+}
+function writeFields(){
+  for(const k of [...FIELDS.map(f=>f.k),...EXTRA]){const e=$("f-"+k);if(e)e.value=state.v[k]==null?(k==="karat"?"24":""):state.v[k]}
+  for(const f of FIELDS)if(f.per){const r=$("p-"+f.k+"-"+period(state,f));if(r)r.checked=true}
+  $("curSel").value=state.cur;
+  $("nt-"+state.nisabType).checked=true;
+}
+function goldValue(){return num(state.v.goldg)*num(state.v.goldprice)*(num(state.v.karat)||24)/24}
+
+function update(){
+  const r=compute(state),c=CUR[state.cur];
+  document.querySelectorAll("[data-sym]").forEach(e=>{e.textContent=c.sym.trim();e.hidden=!c.sym});
+  for(const f of FIELDS)if(f.per){const y=$("y-"+f.k),on=period(state,f)==="m"&&num(state.v[f.k])>0;y.hidden=!on;if(on)y.textContent="That is "+money(yearly(state,f))+" for the year."}
+  const gv=goldValue();
+  $("goldWorth").textContent=gv>0?"Worth about "+money(gv)+" at today's gold price.":num(state.v.goldprice)?"Type the weight to see the value.":"Add the gold price on the Minimum step first.";
+  $("useGold").hidden=!(gv>0);
+  // tally
+  $("t-in").textContent=money(r.income);
+  $("t-out").textContent=(r.expenses?"− ":"")+money(r.expenses);
+  $("t-net").textContent=money(r.net);
+  $("t-nisab").textContent=r.nisab?money(r.nisab):"add the gold price";
+  const top=Math.max(r.net,r.nisab)*1.2||1;
+  $("m-fill").style.width=Math.min(100,r.net/top*100)+"%";
+  $("m-mk").style.left="calc("+(r.nisab/top*100)+"% - 1.5px)";
+  $("m-mk").hidden=!r.nisab;
+  const pill={empty:"Nothing entered yet",unknown:"Gold price needed",due:"Above the minimum",below:"Below the minimum"}[r.status];
+  for(const id of ["t-pill","r-pill"]){$(id).textContent=pill;$(id).className="pill"+(r.status==="due"?" due":"")}
+  $("t-zakat").textContent=money(r.status==="due"?r.zakat:0);
+  $("mini").textContent="";$("mini").append("Net amount so far: ",el("b",{text:money(r.net)}));
+  // nisab step
+  const silver=state.nisabType==="silver";
+  $("silverPriceField").hidden=!silver;
+  $("goldPriceField").hidden=silver&&!(num(state.v.goldg)>0);
+  const gp=num(state.v.goldprice),sp=num(state.v.silverprice);
+  $("ntGoldAmt").textContent="85 grams"+(gp?", about "+money(85*gp):"");
+  $("ntSilverAmt").textContent="595 grams"+(sp?", about "+money(595*sp):"");
+  $("t-metal").textContent=r.custom?"":silver?", silver":", gold";
+  for(const [id,metal,has,what] of [["priceHint","gold",c.gold,"pure (24 karat) gold"],["silverHint","silver",c.silver,"silver"]]){
+    const ph=$(id);ph.textContent="";
+    const a=el("a",{href:"https://www.kitco.com/charts/"+metal,target:"_blank",rel:"noopener",text:"check today's price"});
+    if(has)ph.append("We filled in an estimate from "+PRICE_DATE+". Prices move every day, so ",a," and correct it if you need to.");
+    else ph.append("Type what one gram of "+what+" costs in your money. You can ",a,".");
+  }
+  $("nisabLine").textContent=r.nisab?("The minimum is "+money(r.nisab)+(r.custom?", the amount you typed.":silver?", the price of 595 g of silver.":", the price of 85 g of gold.")):"Add the "+(silver?"silver":"gold")+" price or the nisab amount to see the minimum.";
+  // result
+  for(const s of SECTIONS)$("b-"+s.id).textContent=(s.side==="out"?"− ":"")+money(r.sec[s.id]||0);
+  $("b-in").textContent=money(r.income);$("b-net").textContent=money(r.net);
+  $("b-nisab").textContent=r.nisab?money(r.nisab):"not set";
+  $("b-nisabLbl").textContent="Minimum (nisab"+(r.custom?", typed":silver?", 595 g silver":", 85 g gold")+")";
+  $("b-zakat").textContent=money(r.status==="due"?r.zakat:0);
+  $("r-sym").textContent=c.sym.trim();
+  const T={
+    due:["Your zakat for this year",r.zakat,"That is 2.5%, or 1 part in 40, of your net amount of "+money(r.net)+".","Your net amount is above the minimum of "+money(r.nisab)+", so zakat is due. Work it out again at the same time next year."],
+    below:["No zakat is due this year",0,"Your net amount is "+money(r.net)+". The minimum is "+money(r.nisab)+", so you are "+money(r.nisab-r.net)+" below it.","You can still give sadaqah, which is voluntary charity of any amount. Check again next year, or sooner if your income grows."],
+    empty:["Nothing to work out yet",0,"You have not entered any income or assets. Go back to Salary and fill in what you have.","Leave a box empty only when you have none of that thing."],
+    unknown:["One thing is missing",r.zakat,"We could not check the minimum because the gold price is empty. If you are above the minimum, your zakat would be the amount shown.","Open the Minimum step and type the nisab amount your zakat foundation announced, or the price of one gram of gold."]
+  }[r.status];
+  $("r-title").textContent=T[0];$("r-num").dataset.to=T[1];$("r-num").textContent=group(T[1],c.dec);
+  $("r-text").textContent=T[2];$("r-note").textContent=T[3];
+  const cap=$("r-cap");cap.textContent="";
+  if(r.status==="due")cap.append("Give ",el("b",{text:money(r.zakat)}),". Keep "+money(r.net-r.zakat)+".");
+  else cap.textContent="Zakat is always 1 part in 40.";
+  $("exBanner").hidden=!state.example;
+  return r;
+}
+
+function show(i,focus){
+  state.step=Math.max(0,Math.min(STEPS.length-1,i));
+  const id=STEPS[state.step][0];
+  document.querySelectorAll(".step").forEach(s=>s.hidden=s.dataset.step!==id);
+  document.querySelectorAll("#stepper li").forEach((li,k)=>{li.className=k<state.step?"done":k===state.step?"now":"";li.firstChild.setAttribute("aria-current",k===state.step?"step":"false")});
+  $("where").textContent="Step "+(state.step+1)+" of "+STEPS.length+": "+STEPS[state.step][1];
+  $("backBtn").hidden=state.step===0;
+  $("nextBtn").hidden=id==="result";
+  $("nextBtn").textContent=id==="start"?"Start":id==="nisab"?"Show my zakat":"Next";
+  $("exBtn").hidden=id!=="start"||state.example;
+  $("mini").style.visibility=(id==="start"||id==="result")?"hidden":"visible";
+  $("copyOut").hidden=true;$("copyBtn").textContent="Copy my summary";
+  update();
+  if(id==="result")celebrate();
+  if(focus){
+    const sec=document.querySelector('.step[data-step="'+id+'"]');
+    const wide=matchMedia("(min-width:881px)").matches;
+    const first=sec.querySelector(".fields input.num");
+    const target=wide&&first&&id!=="nisab"&&id!=="result"?first:sec.querySelector('[tabindex="-1"]');
+    if(target)target.focus({preventScroll:true});
+    if(wide)$("wizard").scrollIntoView({block:"nearest"});else window.scrollTo(0,0);
+  }
+}
+const goto=id=>show(STEPS.findIndex(s=>s[0]===id),true);
+
+function celebrate(){
+  const n=$("r-num"),to=parseFloat(n.dataset.to)||0,dec=CUR[state.cur].dec,cg=$("coinsResult");
+  cg.classList.remove("play");
+  if(matchMedia("(prefers-reduced-motion:reduce)").matches||!to)return;
+  void cg.offsetWidth;cg.classList.add("play");
+  const t0=performance.now(),dur=650;
+  const settle=()=>{n.textContent=group(parseFloat(n.dataset.to)||0,CUR[state.cur].dec)};
+  (function tick(t){const p=Math.max(0,Math.min(1,(t-t0)/dur)),e=1-Math.pow(1-p,3);
+    if(STEPS[state.step][0]!=="result")return;
+    if(p<1){n.textContent=group(parseFloat(n.dataset.to)*e,dec);requestAnimationFrame(tick)}else settle()})(t0);
+  setTimeout(settle,dur+150);
+}
+
+function summary(){
+  const r=compute(state),L=[];
+  L.push("ZAKAT ASSESSMENT: SALARY / PERSONAL EARNINGS");
+  L.push(new Date().toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"}));
+  L.push("","INCOME (for the year)");
+  let i=0;for(const f of FIELDS.filter(f=>f.side==="in"))L.push(++i+". "+f.label+": "+money(yearly(state,f)));
+  L.push("TOTAL ASSETS: "+money(r.income));
+  L.push("","EXPENSES, basic (for the year)");
+  i=0;for(const f of FIELDS.filter(f=>f.side==="out"))L.push(++i+". "+f.label+": "+money(yearly(state,f)));
+  L.push("TOTAL LIABILITIES: "+money(r.expenses));
+  L.push("","SUMMARY");
+  L.push("Total value of income subject to zakat: "+money(r.income));
+  L.push("Deduct expenses: "+money(r.expenses));
+  L.push("NET AMOUNT subject to zakat: "+money(r.net));
+  L.push("Nisab: "+(r.nisab?money(r.nisab):"not set"));
+  L.push(r.status==="due"?"Zakat = 2.5% x net amount: "+money(r.zakat):r.status==="below"?"Zakat: none due, net amount is below the nisab":"Zakat: not worked out yet");
+  return L.join("\n");
+}
+
+function fillExample(){
+  const p=CUR[state.cur].gold||100;
+  const r=x=>{const m=Math.pow(10,Math.floor(Math.log10(x))-1);return plain(Math.round(x/m)*m)};
+  const keep={goldprice:state.v.goldprice,silverprice:state.v.silverprice,nisab:state.v.nisab};
+  state.v=Object.assign(keep,{salary:r(6.5*p),savings:r(40*p),liquid:r(10*p),rent:r(8*p),jewel:r(5*p),feed:r(1*p),accom:r(8*p),school:r(5*p),parents:r(0.3*p),govt:r(0.6*p)});
+  state.p={};state.example=true;writeFields();
+}
+function clearAll(){state.v={};state.p={};state.example=false;state.nisabType="gold";setDefaults();writeFields()}
+
+function openHelp(id){
+  const d=$("help");
+  d.querySelectorAll("section").forEach(s=>s.classList.toggle("hit",s.id===id));
+  if(!d.open)d.showModal();
+  const s=id&&$(id);if(s)s.scrollIntoView({block:"start"});else d.scrollTop=0;
+}
+
+function init(){
+  if(!CUR[state.cur])state.cur="NGN";
+  if(state.v.goldprice==null)setDefaults();
+  buildSections();
+  const ol=$("stepper");
+  STEPS.forEach(([id,label],i)=>{
+    const b=el("button",{type:"button","aria-label":"Step "+(i+1)+": "+label},el("span",{class:"bar"}),el("span",{class:"lbl",text:(i+1)+". "+label}));
+    b.addEventListener("click",()=>show(i,true));ol.append(el("li",{},b))});
+  coins($("coinsStart"));coins($("coinsResult"));
+  writeFields();
+
+  const form=$("wizard");
+  form.addEventListener("input",e=>{
+    const t=e.target;
+    if(t.name==="nisabType")state.nisabType=t.value;
+    else if(t.name&&t.name.indexOf("p-")===0)state.p[t.name.slice(2)]=t.value;
+    else if(t.dataset.k){if(t.classList.contains("num"))fmtInput(t);state.v[t.dataset.k]=t.value}
+    update();
+  });
+  form.addEventListener("submit",e=>{e.preventDefault();if(STEPS[state.step][0]!=="result")show(state.step+1,true)});
+  $("curSel").addEventListener("change",e=>{state.cur=e.target.value;setDefaults();if(state.example)fillExample();else writeFields();update()});
+  $("backBtn").addEventListener("click",()=>show(state.step-1,true));
+  $("kindSalary").addEventListener("click",()=>show(1,true));
+  $("exBtn").addEventListener("click",()=>{fillExample();show(1,true)});
+  $("clearBtn").addEventListener("click",()=>{clearAll();show(1,true)});
+  $("againBtn").addEventListener("click",()=>{clearAll();show(0,true)});
+  $("useGold").addEventListener("click",()=>{const v=goldValue();if(v>0){state.v.jewel=plain(Math.round(v));$("f-jewel").value=state.v.jewel;update();$("f-jewel").focus()}});
+  document.addEventListener("click",e=>{
+    const g=e.target.closest("[data-goto]");if(g){goto(g.dataset.goto);return}
+    const t=e.target.closest("[data-term]");if(t)openHelp(t.dataset.term);
+  });
+  $("helpBtn").addEventListener("click",()=>openHelp());
+  $("helpClose").addEventListener("click",()=>$("help").close());
+  $("help").addEventListener("click",e=>{if(e.target===$("help"))$("help").close()});
+  $("copyBtn").addEventListener("click",async()=>{
+    const text=summary();
+    try{await navigator.clipboard.writeText(text);$("copyBtn").textContent="Copied"}
+    catch(err){$("copyOut").textContent=text;$("copyOut").hidden=false;$("copyBtn").textContent="Select the text below to copy"}
+  });
+  show(state.step,false);
+}
+
+window.claude?.hot?.snapshot?.(()=>state);
+const boot=d=>{
+  if(d&&d.v&&typeof d.v==="object"){state.step=d.step|0;state.cur=d.cur;state.nisabType=d.nisabType==="silver"?"silver":"gold";state.example=!!d.example;state.v=d.v;state.p=d.p&&typeof d.p==="object"?d.p:{}}
+  init();
+};
+if(window.claude?.hot?.ready)window.claude.hot.ready(boot);else boot(window.claude?.hot?.data??{});
+</script>
+</body>
+</html>
